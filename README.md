@@ -140,3 +140,7 @@ For common questions, the FAQ can be found [here](https://ai.meta.com/llama/faq/
 
 ## Original Llama
 The repo for the original llama release is in the [`llama_v1`](https://github.com/facebookresearch/llama/tree/llama_v1) branch.
+
+## LLaMA Sohbet arayüzü
+
+Bu depoya Türkçe bir web sohbet arayüzü ve sunucu tarafı API köprüsü eklendi. Ayrıntılı kurulum ve güvenli endpoint yapılandırması için [`web/README.md`](web/README.md) dosyasına bakın. Bu arayüz için ayrıca onaylı Llama 2 checkpoint'leri ve çalışan, OpenAI uyumlu bir inference endpoint'i gerekir; model ağırlıkları bu depoya eklenmemiştir.

@@ -1,0 +1,14 @@
+{
+  "name": "llama-chat-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turkish chat UI and secure proxy for an OpenAI-compatible LLaMA inference endpoint",
+  "packageManager": "npm@10.9.9",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check public/app.js"
+  }
+}

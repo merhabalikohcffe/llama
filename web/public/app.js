@@ -1,5 +1,10 @@
 'use strict';
 
+const MODEL_ID = 'Llama-3.2-1B-Instruct-q4f16_1-MLC';
+const MODEL_LABEL = 'Llama 3.2 1B';
+const WEBLLM_MODULE = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
+const SYSTEM_MESSAGE = 'Yardımcı ve açık bir asistansın. Kullanıcının yazdığı dilde yanıt ver. Bilmediğin konuda bunu dürüstçe belirt.';
+
 const form = document.querySelector('#chat-form');
 const input = document.querySelector('#message-input');
 const sendButton = document.querySelector('#send-button');
@@ -12,12 +17,15 @@ const toast = document.querySelector('#toast');
 const history = [];
 let waiting = false;
 let toastTimer;
+let engine;
+let enginePromise;
+let webGpuAvailable = false;
 
 function showToast(text) {
   toast.textContent = text;
   toast.classList.add('visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('visible'), 4200);
+  toastTimer = setTimeout(() => toast.classList.remove('visible'), 5200);
 }
 
 function setConnection(state, title, copy) {
@@ -27,16 +35,64 @@ function setConnection(state, title, copy) {
 }
 
 async function refreshStatus() {
+  if (!window.isSecureContext) {
+    setConnection('offline', 'Güvenli bağlantı gerekli', 'WebGPU için HTTPS veya localhost üzerinden açın.');
+    return false;
+  }
+  if (!navigator.gpu) {
+    setConnection('offline', 'WebGPU desteklenmiyor', 'Güncel Chrome/Edge ve WebGPU destekli bir cihaz deneyin.');
+    return false;
+  }
+
   try {
-    const response = await fetch('/api/status', { cache: 'no-store' });
-    const status = await response.json();
-    if (status.configured) {
-      setConnection('online', 'Endpoint yapılandırıldı', `${status.model || 'LLaMA'} · OpenAI uyumlu API`);
-    } else {
-      setConnection('offline', 'Sunucu yapılandırılmamış', 'LLaMA API adresi eklenince sohbet yanıt verir.');
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+      setConnection('offline', 'Uyumlu GPU bulunamadı', 'Tarayıcıda WebGPU ve donanım hızlandırmayı etkinleştirin.');
+      return false;
     }
+    webGpuAvailable = true;
+    setConnection('online', 'WebGPU hazır', `${MODEL_LABEL} ilk mesajda bu cihazda yüklenecek.`);
+    return true;
   } catch {
-    setConnection('offline', 'Sunucuya ulaşılamıyor', 'Sayfayı yenileyip yeniden deneyin.');
+    setConnection('offline', 'WebGPU başlatılamadı', 'Tarayıcı veya cihaz bu modeli çalıştıramıyor.');
+    return false;
+  }
+}
+
+function updateLoadProgress(progress) {
+  const ratio = Number(progress?.progress);
+  const message = Number.isFinite(ratio)
+    ? `İlk kullanımda model indiriliyor: ${Math.max(0, Math.min(100, Math.round(ratio * 100)))}%.`
+    : 'İlk kullanımda model hazırlanıyor; indirme biraz sürebilir.';
+  setConnection('checking', `${MODEL_LABEL} hazırlanıyor`, message);
+}
+
+async function getEngine() {
+  if (engine) return engine;
+  if (!webGpuAvailable) {
+    const supported = await refreshStatus();
+    if (!supported) throw new Error('Bu cihazda WebGPU kullanılamıyor. Güncel Chrome veya Edge ile WebGPU destekli bir cihaz deneyin.');
+  }
+
+  if (!enginePromise) {
+    enginePromise = (async () => {
+      setConnection('checking', 'WebLLM başlatılıyor', 'Tarayıcı içi yapay zekâ motoru yükleniyor.');
+      const webllm = await import(WEBLLM_MODULE);
+      return webllm.CreateMLCEngine(MODEL_ID, {
+        initProgressCallback: updateLoadProgress,
+      });
+    })();
+  }
+
+  try {
+    engine = await enginePromise;
+    setConnection('online', `${MODEL_LABEL} hazır`, 'Model bu cihazda çalışıyor; sohbet mesajların uygulama sunucusuna gönderilmez.');
+    return engine;
+  } catch (error) {
+    enginePromise = undefined;
+    const details = String(error?.message || '').trim();
+    setConnection('offline', 'Model yüklenemedi', 'İnternet bağlantısını, tarayıcı desteğini ve cihaz belleğini kontrol edin.');
+    throw new Error(details ? `WebLLM modeli başlatılamadı: ${details}` : 'WebLLM modeli başlatılamadı. İnternet bağlantısını ve cihaz desteğini kontrol edin.');
   }
 }
 
@@ -73,6 +129,13 @@ function resizeInput() {
   sendButton.disabled = waiting || !input.value.trim();
 }
 
+function chunkText(chunk) {
+  const content = chunk?.choices?.[0]?.delta?.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map((part) => typeof part === 'string' ? part : (part?.text || '')).join('');
+  return '';
+}
+
 async function sendMessage(text) {
   const cleanText = text.trim();
   if (!cleanText || waiting) return;
@@ -85,29 +148,39 @@ async function sendMessage(text) {
   waiting = true;
   sendButton.disabled = true;
   const pending = appendMessage('assistant', '', { typing: true });
+  const pendingBody = pending.querySelector('.message-body');
+  let reply = '';
 
   try {
-    const response = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages: history }),
+    const model = await getEngine();
+    const messages = [
+      { role: 'system', content: SYSTEM_MESSAGE },
+      ...history.slice(-18),
+    ];
+    const stream = await model.chat.completions.create({
+      model: MODEL_ID,
+      messages,
+      temperature: 0.7,
+      max_tokens: 512,
+      stream: true,
     });
-    const result = await response.json().catch(() => ({}));
-    pending.remove();
-    if (!response.ok) {
-      const message = result.error || `İstek başarısız oldu (HTTP ${response.status}).`;
-      appendMessage('assistant', message, { error: true });
-      if (result.code === 'llama_not_configured') {
-        setConnection('offline', 'Sunucu yapılandırılmamış', 'LLaMA API adresi eklenince sohbet yanıt verir.');
-      }
-      return;
+
+    for await (const chunk of stream) {
+      reply += chunkText(chunk);
+      if (reply) pendingBody.textContent = reply;
     }
-    history.push({ role: 'assistant', content: result.reply });
-    appendMessage('assistant', result.reply);
-  } catch {
+
+    if (!reply.trim()) throw new Error('Model boş yanıt döndürdü. Yeniden deneyin.');
     pending.remove();
-    appendMessage('assistant', 'Bağlantı kurulamadı. LLaMA sunucusunu ve ağ bağlantını kontrol et.', { error: true });
-    setConnection('offline', 'Sunucuya ulaşılamıyor', 'LLaMA API adresini ve sunucu durumunu kontrol et.');
+    history.push({ role: 'assistant', content: reply });
+    appendMessage('assistant', reply);
+  } catch (error) {
+    pending.remove();
+    const message = error?.message || 'WebLLM yanıt üretemedi. Biraz sonra yeniden deneyin.';
+    appendMessage('assistant', message, { error: true });
+    if (!webGpuAvailable) {
+      setConnection('offline', 'WebGPU kullanılamıyor', 'Güncel, WebGPU destekli bir tarayıcı ve cihaz deneyin.');
+    }
   } finally {
     waiting = false;
     sendButton.disabled = !input.value.trim();
@@ -156,7 +229,7 @@ document.querySelector('#clear-chat').addEventListener('click', () => {
 });
 
 document.querySelector('#connection-help').addEventListener('click', () => {
-  showToast('Sunucuya LLAMA_API_URL eklenmeli. API anahtarını tarayıcıya değil, sunucu ortam değişkenine koy.');
+  showToast('WebLLM, Llama modelini WebGPU ile bu tarayıcıda çalıştırır. Güncel Chrome/Edge, desteklenen GPU ve ilk indirme için internet gerekir.');
 });
 
 document.addEventListener('keydown', (event) => {

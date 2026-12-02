@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101411">
-    <meta name="description" content="Kendi LLaMA inference sunucuna bağlanan sade sohbet arayüzü.">
+    <meta name="description" content="WebLLM ile Llama modelini WebGPU destekli tarayıcında çalıştır.">
     <title>LLaMA — Sohbet</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%231b2723'/%3E%3Cpath d='M12 20h16M16 14l-4 6 4 6M24 14l4 6-4 6' fill='none' stroke='%2354e6c1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/styles.css">
-    <script src="/app.js" defer></script>
+    <script type="module" src="/app.js"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -28,7 +28,7 @@
           <p class="section-label">ÇALIŞMA ALANI</p>
           <div class="workspace-card">
             <span class="workspace-icon" aria-hidden="true">L</span>
-            <span class="workspace-copy"><strong>LLaMA 2</strong><small>Yerel inference</small></span>
+            <span class="workspace-copy"><strong>WebLLM</strong><small>Tarayıcıda yerel</small></span>
             <span class="workspace-menu" aria-hidden="true">···</span>
           </div>
         </div>
@@ -38,15 +38,15 @@
         <div class="connection-card" id="connection-card" data-state="checking">
           <div class="connection-topline">
             <span class="status-orb" aria-hidden="true"></span>
-            <span class="connection-title" id="connection-title">Bağlantı kontrol ediliyor</span>
+            <span class="connection-title" id="connection-title">WebGPU kontrol ediliyor</span>
           </div>
-          <p id="connection-copy">LLaMA sunucusu aranıyor…</p>
-          <button class="text-action" id="connection-help" type="button">Bağlantı bilgisi <span aria-hidden="true">↗</span></button>
+          <p id="connection-copy">Bu sohbet modelini bu cihazda çalıştırır.</p>
+          <button class="text-action" id="connection-help" type="button">Model gereksinimleri <span aria-hidden="true">↗</span></button>
         </div>
 
         <div class="sidebar-footer">
-          <span class="avatar" aria-hidden="true">S</span>
-          <span class="user-copy"><strong>Çalışma alanı</strong><small>Özel oturum</small></span>
+          <span class="avatar" aria-hidden="true">L</span>
+          <span class="user-copy"><strong>Yerel sohbet</strong><small>Bu sekmede</small></span>
           <button class="more-button" type="button" aria-label="Daha fazla seçenek" title="Daha fazla seçenek">···</button>
         </div>
       </aside>
@@ -59,9 +59,8 @@
           </div>
           <div class="model-switcher" aria-label="Seçili model">
             <span class="model-pulse" aria-hidden="true"></span>
-            <span>Llama 2</span>
-            <span class="model-tag">CHAT</span>
-            <span class="chevron" aria-hidden="true">⌄</span>
+            <span>Llama 3.2 1B</span>
+            <span class="model-tag">WEBLLM</span>
           </div>
           <button class="icon-button clear-button" id="clear-chat" type="button" aria-label="Sohbeti temizle" title="Sohbeti temizle">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
@@ -75,9 +74,9 @@
               <span class="hero-ring ring-two"></span>
               <span class="hero-core"><i></i><i></i><i></i></span>
             </div>
-            <p class="eyebrow"><span class="eyebrow-line"></span> AÇIK MODEL · SENİN KONTROLÜNDE</p>
+            <p class="eyebrow"><span class="eyebrow-line"></span> MODEL TARAYICIDA · YEREL INFERENCE</p>
             <h1>Ne hakkında<br><span>konuşalım?</span></h1>
-            <p class="welcome-copy">Bir fikir, bir soru ya da çözmek istediğin bir şey. İlk mesajını yaz.</p>
+            <p class="welcome-copy">Llama modeli bu cihazda çalışır. İlk mesajda model indirilir; WebGPU destekli tarayıcı ve internet bağlantısı gerekir.</p>
             <div class="suggestions" aria-label="Örnek başlangıçlar">
               <button class="suggestion" type="button" data-prompt="Karmaşık bir konuyu basitçe açıklar mısın?">
                 <span class="suggestion-icon idea" aria-hidden="true">✳</span>
@@ -102,9 +101,9 @@
         <div class="composer-wrap">
           <form class="composer" id="chat-form">
             <label class="visually-hidden" for="message-input">Mesajın</label>
-            <textarea id="message-input" name="message" rows="1" maxlength="12000" placeholder="LLaMA'ya bir şey sor…" autocomplete="off" required></textarea>
+            <textarea id="message-input" name="message" rows="1" maxlength="12000" placeholder="Llama'ya bir şey sor…" autocomplete="off" required></textarea>
             <div class="composer-bottom">
-              <div class="composer-note"><span class="secure-icon" aria-hidden="true">◇</span><span>Mesajların yapılandırdığın LLaMA sunucusuna gider.</span></div>
+              <div class="composer-note"><span class="secure-icon" aria-hidden="true">◇</span><span>Mesajların bu tarayıcıda işlenir.</span></div>
               <div class="composer-controls">
                 <span class="shortcut-hint">↵ gönder · ⇧↵ yeni satır</span>
                 <button class="send-button" id="send-button" type="submit" aria-label="Mesajı gönder" disabled>
@@ -113,7 +112,7 @@
               </div>
             </div>
           </form>
-          <p class="fine-print">LLaMA çıktıları hatalı olabilir. Önemli bilgileri doğrula.</p>
+          <p class="fine-print">İlk kullanımda model indirilir. LLaMA yanıtları hatalı olabilir; önemli bilgileri doğrula.</p>
         </div>
       </main>
     </div>

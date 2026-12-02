@@ -143,4 +143,4 @@ The repo for the original llama release is in the [`llama_v1`](https://github.co
 
 ## LLaMA Sohbet arayüzü
 
-Bu depoya Türkçe bir web sohbet arayüzü ve sunucu tarafı API köprüsü eklendi. Ayrıntılı kurulum ve güvenli endpoint yapılandırması için [`web/README.md`](web/README.md) dosyasına bakın. Bu arayüz için ayrıca onaylı Llama 2 checkpoint'leri ve çalışan, OpenAI uyumlu bir inference endpoint'i gerekir; model ağırlıkları bu depoya eklenmemiştir.
+Bu depoya Türkçe sohbet arayüzü eklendi. Yapay zekâ olarak [MLC-AI WebLLM](https://github.com/mlc-ai/web-llm) kullanır ve desteklenen tarayıcılarda Llama 3.2 1B modelini WebGPU ile cihaz üzerinde çalıştırır. İlk kullanımda model dosyaları indirilir; AI API anahtarı veya ayrı inference sunucusu gerekmez. WebGPU ve cihaz gereksinimleri için [`web/README.md`](web/README.md) dosyasına bakın.

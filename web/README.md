@@ -1,32 +1,30 @@
 # LLaMA Sohbet
 
-Türkçe, mobil uyumlu bir chat arayüzü ve sunucu tarafı OpenAI uyumlu API köprüsü. Model ağırlıkları bu web uygulamasına dahil değildir.
+Türkçe sohbet arayüzü, [MLC-AI WebLLM](https://github.com/mlc-ai/web-llm) ile Llama 3.2 1B Instruct modelini doğrudan ziyaretçinin tarayıcısında çalıştırır. Kullanım için Gemini/Groq gibi bir AI API anahtarı ya da ayrı inference sunucusu gerekmez.
+
+## Gereksinimler
+
+- Güncel, WebGPU destekli masaüstü tarayıcı (Chrome veya Edge önerilir).
+- HTTPS ya da yerel geliştirmede `localhost`; HTTP altındaki sıradan web adreslerinde WebGPU çalışmayabilir.
+- WebGPU destekli GPU ve model için yaklaşık 879 MB tahmini VRAM. Gerçek bellek ihtiyacı tarayıcıya, bağlama ve cihaza göre değişir.
+- WebLLM modülünü ve model dosyalarını ilk seferde almak için internet bağlantısı. İndirilen model varlıkları WebLLM tarafından tarayıcı önbelleğinde saklanır.
 
 ## Başlatma
 
-Node.js 20+ gerekir. Projede runtime bağımlılığı yoktur:
+Node.js 20+ gerekir. Sunucu statik arayüzü sunar; model çıkarımı kullanıcının cihazında gerçekleşir.
 
 ```bash
 npm start
 ```
 
-Uygulama `http://localhost:3000` adresinde açılır. Yapılandırma olmadan arayüz yüklenir ve modelin bağlı olmadığı belirtilir.
+Ardından `http://localhost:3000` adresini açın ve bir mesaj gönderin. İlk mesajda `@mlc-ai/web-llm` 0.2.89 sürümü ile `Llama-3.2-1B-Instruct-q4f16_1-MLC` modeli indirilip hazırlanır. Kenar çubuğunda yükleme durumu görünür. İndirme tamamlanınca sonraki mesajlar model bellekteyken yanıtlanır; sayfa yeniden açıldığında model dosyaları yerel tarayıcı önbelleğinden kullanılabilir.
 
-## LLaMA endpoint'ini bağlama
+## Veri ve API
 
-Uygulama bir OpenAI-uyumlu `POST /v1/chat/completions` endpoint'ine istek gönderir. Endpoint URL'si tüm path'i içermelidir:
+Sohbet mesajları tarayıcı içindeki WebLLM modeline verilir; AI yanıtı üretmek için uygulama sunucusuna veya bir AI sağlayıcısına gönderilmez. WebLLM yazılımı CDN'den, model dosyaları ise model barındırma kaynağından indirilir. Uygulama sohbet geçmişini bu sekmenin belleğinde tutar; sohbeti yenilemek veya kapatmak geçmişi temizler.
 
-```bash
-LLAMA_API_URL=http://localhost:8000/v1/chat/completions
-LLAMA_API_KEY=          # Gerekliyse; yalnızca sunucu ortamında saklayın
-LLAMA_MODEL=llama-2
-npm start
-```
+Node sunucusunda sağlık denetimi için `/healthz` bulunur. Eski `/api/chat` OpenAI-uyumlu proxy yolu geriye dönük uyumluluk için durur, ancak sohbet arayüzü bunu kullanmaz ve `LLAMA_API_URL` ayarı gerekmez.
 
-Değerleri hosting platformunun server-side environment variables/secrets ayarlarına girin; `.env` dosyasını, API anahtarını veya model ağırlıklarını GitHub'a commit etmeyin. `GET /api/status` yalnızca endpoint'in ayarlı olup olmadığını ve model etiketini verir; gizli URL/anahtar değerini döndürmez. `GET /healthz` hosting sağlık denetimi içindir.
+## Docker
 
-Bu GitHub deposundaki Llama 2 kaynak kodu tek başına çalışan bir HTTP servisi değildir. Repo README'sindeki yönergelere göre ayrıca erişim izni verilmiş checkpoint dosyaları ve tokenizer edinilmeli, GPU/CUDA destekli inference sürecini başlatmalı ve onu OpenAI uyumlu bir API katmanıyla sunmalısınız. Ağırlıklar Meta/Hugging Face erişim iznine tabidir. Her hosting platformunda GPU, bellek, saklama alanı ve süre limitlerini ayrıca karşılamanız gerekir.
-
-## Render veya Docker
-
-Docker imajı proje kökünden oluşturulabilir. Web service portu `3000`/`$PORT` üzerinden dinler. Render'da runtime secret olarak `LLAMA_API_URL` ve gerekiyorsa `LLAMA_API_KEY` ekleyin; build loglarına değerleri yazdırmayın. Dockerfile web arayüzü/API köprüsünü çalıştırır, LLaMA modelini değil.
+Docker imajı proje kökünden oluşturulabilir. Web service `3000`/`$PORT` portundan statik uygulamayı sunar. Sunucuya GPU bağlamak gerekmez; inference tarayıcıda çalışır. HTTPS'i hosting platformu sağlar.
